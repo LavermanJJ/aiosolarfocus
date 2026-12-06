@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2
 
 - **An external room humidity could not be switched off again.** Heating
   circuit `32607` refused 0 because its bounds were the register document's 1 to
