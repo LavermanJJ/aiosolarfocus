@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **An external room humidity could not be switched off again.** Heating
+  circuit `32607` refused 0 because its bounds were the register document's 1 to
+  100. The same document says "wird 0 gesendet, wird der Wert über Modbus
+  ignoriert": 0 is how a caller stops feeding the controller a humidity, so it
+  goes back to its own sensor. The bounds are 0 to 100 now, the way
+  `target_room_temperature` already takes the 0 its description gives it. From
+  [home-assistant-solarfocus#257](https://github.com/LavermanJJ/home-assistant-solarfocus/issues/257).
+
 ## 0.3.1
 
 Fixes found by reading 0.3.0 against how the Home Assistant integration uses

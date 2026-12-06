@@ -43,11 +43,16 @@ class HeatingCircuit(Component):
     mode = enum_(3, HeatingCircuitMode, kind=HOLDING, access=READ_WRITE, signed=True, doc="Heizkreisbetriebsart")
     target_room_temperature = celsius(5, kind=HOLDING, access=READ_WRITE, bounds=(0.0, 45.0), step=0.5, doc="Raumtemperatur Soll")
     indoor_temperature_external = celsius(6, kind=HOLDING, access=READ_WRITE, bounds=(-50.0, 60.0), doc="Raumtemperatur Ist extern")
-    #: 32607 is reported in tenths of a percent and accepted as a whole percent -
-    #: the controller rejects anything outside 1 to 100. The register document
-    #: lists no scale factor at all; the controller is the authority here.
-    #: See home-assistant-solarfocus issue #150.
-    indoor_humidity_external = percent(7, kind=HOLDING, access=READ_WRITE, scale=0.1, write_scale=1.0, bounds=(1.0, 100.0), doc="Raumfeuchte ist extern")
+    #: 32607 is reported in tenths of a percent and accepted as a whole percent.
+    #: The register document lists no scale factor at all; the controller is the
+    #: authority here. See home-assistant-solarfocus issue #150.
+    #:
+    #: The document's range is 1 to 100, but its own description adds "wird 0
+    #: gesendet, wird der Wert über Modbus ignoriert": 0 is how the value is
+    #: switched off again, so the controller goes back to its own sensor. The
+    #: bounds take 0 for that, the way `target_room_temperature` does. See
+    #: home-assistant-solarfocus issue #257.
+    indoor_humidity_external = percent(7, kind=HOLDING, access=READ_WRITE, scale=0.1, write_scale=1.0, bounds=(0.0, 100.0), doc="Raumfeuchte ist extern")
     heating_mode = enum_(8, HeatingCircuitHeatingMode, kind=HOLDING, access=READ_WRITE, since=ApiVersion.V_22_090, signed=True, doc="Heizkreismodus")
 
     async def set_mode(self, mode: HeatingCircuitMode) -> None:
