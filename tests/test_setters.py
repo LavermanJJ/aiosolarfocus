@@ -15,8 +15,9 @@ import pytest
 
 from aiosolarfocus.components import COMPONENTS, ComponentSpec
 from aiosolarfocus.components.base import Component
-from aiosolarfocus.const import ApiVersion, Systems
-from aiosolarfocus.exceptions import UnsupportedRegisterError
+from aiosolarfocus.components.heating_circuit import HeatingCircuit
+from aiosolarfocus.const import ApiVersion, RegisterKind, Systems
+from aiosolarfocus.exceptions import UnsupportedRegisterError, ValueOutOfRangeError
 from aiosolarfocus.layout import Layout
 from aiosolarfocus.registers import Register
 
@@ -129,3 +130,20 @@ async def test_a_derived_value_only_depends_on_registers_that_exist(spec: Compon
     for computed in spec.component.derived():
         missing = set(computed.depends_on) - declared
         assert not missing, f"{spec.component.__name__}.{computed.name} depends on {sorted(missing)}, which it does not declare"
+
+
+async def test_external_humidity_can_be_switched_off_with_zero() -> None:
+    """The register document: "wird 0 gesendet, wird der Wert über Modbus ignoriert".
+
+    0 is outside the document's 1 to 100, but it is the only way to stop feeding
+    the controller a humidity once one has been written (home-assistant-solarfocus#257).
+    """
+    writer = RecordingWriter()
+    layout = Layout.resolve(HeatingCircuit, ApiVersion.V_26_020, Systems.VAMPAIR, 1100, 32600)
+    circuit = HeatingCircuit(layout, index=1, writer=writer)
+
+    await circuit.set_indoor_humidity(0)
+
+    assert writer.writes == [(RegisterKind.HOLDING, 32607, (0,))]
+    with pytest.raises(ValueOutOfRangeError):
+        await circuit.set_indoor_humidity(101)

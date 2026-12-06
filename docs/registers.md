@@ -20,7 +20,7 @@ System **Vampair**, firmware **26.020**.
 | mode | holding | 32603 |  | signed |  |  | read_write | 20.110 |  | Heizkreisbetriebsart |
 | target_room_temperature | holding | 32605 |  | signed | x0.1 | °C | read_write | 20.110 | 0..45 | Raumtemperatur Soll |
 | indoor_temperature_external | holding | 32606 |  | signed | x0.1 | °C | read_write | 20.110 | -50..60 | Raumtemperatur Ist extern |
-| indoor_humidity_external | holding | 32607 |  | signed | x0.1 | % | read_write | 20.110 | 1..100 | Raumfeuchte ist extern |
+| indoor_humidity_external | holding | 32607 |  | signed | x0.1 | % | read_write | 20.110 | 0..100 | Raumfeuchte ist extern |
 | heating_mode | holding | 32608 |  | signed |  |  | read_write | 22.090 |  | Heizkreismodus |
 
 ## Buffer (`buffers`)
