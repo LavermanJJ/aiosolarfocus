@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **A restart of the controller was booked as its whole energy counter.** A
+  vampair that had just started answered 0 for all its energy counters for about
+  6 s before the real values came, and `HeatPump.electrical_energy_total` passed
+  that on: 24285 kWh, 0, 24284 kWh. Home Assistant took the 0 for a meter reset
+  and added the full 24284 kWh to that day's consumption. Once a lifetime
+  counter has read anything else, a 0 is None now, until the counter counts
+  again. This covers the heat pump's energy counters and the biomass boiler's
+  `pellet_usage_total` and `heat_energy_total`. A counter that has never counted
+  still reads 0.
+
 ## 0.3.2
 
 - **An external room humidity could not be switched off again.** Heating

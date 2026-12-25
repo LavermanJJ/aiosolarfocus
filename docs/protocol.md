@@ -58,6 +58,19 @@ freigeschaltet" values, and the out-of-range temperatures an unconfigured sensor
 channel reports (130.0 °C, 270.0 °C, or -1). That split is why `detect.py`
 probes for the version and reads values for the counts.
 
+## Zeros after a restart
+
+A controller that has just started serves Modbus before all of its readings are
+there. Seen on a vampair on firmware 25.030: after a minute and a half without a
+connection came a poll in which the energy counters, the outdoor temperature and
+most of the heating circuits read 0, while the buffer and the heat pump's flow
+temperature were already right. The counters and the outdoor temperature had
+their values 6 s later, the heating circuits 16 s later.
+
+For most registers a 0 is a possible reading, so there is nothing to tell the
+two apart. A lifetime counter is the exception: it cannot go back to 0, so a 0
+after anything else decodes to `None`.
+
 ## Sentinel readings
 
 An unconfigured or open sensor channel reports `1300`, `2700` or `65535` rather
