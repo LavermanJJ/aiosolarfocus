@@ -173,6 +173,9 @@ class Register[T]:
     systems: frozenset[Systems] | None = None
     #: Raw unsigned readings that mean "no measurement" and decode to None.
     sentinels: frozenset[int] = frozenset()
+    #: Counts over the lifetime of the controller, so a 0 after anything else is
+    #: not a reading and decodes to None. See `Component.decode_readings`.
+    lifetime_counter: bool = False
     bounds: tuple[float, float] | None = None
     step: float | None = None
     decode_fn: Callable[[int], Any] | None = None
@@ -263,8 +266,9 @@ def tenths(at: int | Mapping[ApiVersion, int], **kwargs: Any) -> Register[float]
 
 
 def energy(at: int | Mapping[ApiVersion, int], **kwargs: Any) -> Register[float]:
-    """A 32-bit energy counter in watt-hours, reported as kWh."""
+    """A 32-bit lifetime energy counter in watt-hours, reported as kWh."""
     kwargs.setdefault("kind", INPUT)
+    kwargs.setdefault("lifetime_counter", True)
     kwargs.setdefault("width", 2)
     kwargs.setdefault("scale", 0.001)
     kwargs.setdefault("unit", "kWh")

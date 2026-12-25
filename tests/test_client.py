@@ -318,3 +318,78 @@ async def test_the_snapshot_gives_diagnostics_everything_without_reaching_inside
         "value": 30.4,
         "unit": "°C",
     }
+
+
+def counter(address: int, value: int) -> dict[tuple[RegisterKind, int], int]:
+    """The two registers of a 32-bit counter holding this raw value."""
+    return {(INPUT, address): value >> 16, (INPUT, address + 1): value & 0xFFFF}
+
+
+def put(fake: FakeController, values: dict[tuple[RegisterKind, int], int]) -> None:
+    for (kind, address), value in values.items():
+        fake.set(kind, address, value)
+
+
+async def test_a_counter_the_controller_zeroes_while_it_starts_reads_as_nothing() -> None:
+    """The readings of a real vampair through a restart of its controller.
+
+    It went away, came back answering 0 for every energy counter, and had the
+    values it had last saved one poll later. Home Assistant took the 0 for a meter reset and
+    booked all 24283.873 kWh as consumption.
+    """
+    client, fake = build(values=counter(2316, 24_285_167) | counter(2310, 78_788_279))
+    await client.update()
+    assert client.heat_pump.electrical_energy_total == 24285.167
+    assert client.heat_pump.seasonal_performance == 3.24
+
+    fake.fail_with = SolarfocusConnectionError("gone")
+    with pytest.raises(SolarfocusConnectionError):
+        await client.update()
+
+    put(fake, counter(2316, 0) | counter(2310, 0))
+    # More than one poll can land before the counters are loaded.
+    for _ in range(2):
+        result = await client.update()
+        assert result.ok
+        assert client.heat_pump.electrical_energy_total is None
+        assert client.heat_pump.thermal_energy_total is None
+        assert client.heat_pump.seasonal_performance is None
+        assert client.heat_pump.raw(HeatPump.electrical_energy_total) == 0
+
+    put(fake, counter(2316, 24_283_873) | counter(2310, 78_783_952))
+    await client.update()
+    assert client.heat_pump.electrical_energy_total == 24283.873
+    assert client.heat_pump.thermal_energy_total == 78783.952
+
+
+async def test_a_counter_that_has_never_counted_reads_zero() -> None:
+    """A heat pump that has never cooled has a cooling energy, and it is 0."""
+    client, _ = build()
+    for _ in range(2):
+        await client.update()
+        assert client.heat_pump.electrical_energy_cooling == 0.0
+
+
+async def test_a_counter_that_really_started_over_is_reported_once_it_counts() -> None:
+    client, fake = build(values=counter(2316, 24_283_761))
+    await client.update()
+
+    put(fake, counter(2316, 0))
+    await client.update()
+    assert client.heat_pump.electrical_energy_total is None
+
+    put(fake, counter(2316, 112))
+    await client.update()
+    assert client.heat_pump.electrical_energy_total == 0.112
+
+
+async def test_only_the_lifetime_counters_of_a_boiler_ignore_a_zero() -> None:
+    """The pellets since the last fill go back to 0 whenever the store is filled."""
+    client, fake = build(biomass(), values=counter(2414, 5_000) | counter(2416, 81_234) | counter(2418, 345_678))
+    await client.update()
+    boiler = client.biomass_boiler
+    assert (boiler.pellet_usage_last_fill, boiler.pellet_usage_total, boiler.heat_energy_total) == (500.0, 8123.4, 34567.8)
+
+    put(fake, counter(2414, 0) | counter(2416, 0) | counter(2418, 0))
+    await client.update()
+    assert (boiler.pellet_usage_last_fill, boiler.pellet_usage_total, boiler.heat_energy_total) == (0.0, None, None)

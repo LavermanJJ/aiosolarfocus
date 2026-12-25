@@ -55,8 +55,12 @@ class BiomassBoiler(Component):
     log_wood = flag(12, since=ApiVersion.V_22_090, systems=_THERMINATOR, doc="Stückholz therminator")
 
     pellet_usage_last_fill = tenths(14, width=2, signed=False, unit="kg", since=ApiVersion.V_23_010, doc="Pelletverbrauch seit letzter Lagerraumbefüllung")
-    pellet_usage_total = tenths(16, width=2, signed=False, unit="kg", since=ApiVersion.V_23_010, doc="Pelletverbrauch gesamt seit Update auf V21.050 oder jünger")
-    heat_energy_total = tenths(18, width=2, signed=False, unit="kWh", since=ApiVersion.V_23_010, doc="produzierte Wärmemenge gesamt seit Update auf V21.050 oder jünger")
+    pellet_usage_total = tenths(
+        16, width=2, signed=False, lifetime_counter=True, unit="kg", since=ApiVersion.V_23_010, doc="Pelletverbrauch gesamt seit Update auf V21.050 oder jünger"
+    )
+    heat_energy_total = tenths(
+        18, width=2, signed=False, lifetime_counter=True, unit="kWh", since=ApiVersion.V_23_010, doc="produzierte Wärmemenge gesamt seit Update auf V21.050 oder jünger"
+    )
 
     sweep_almost_done = flag(20, since=ApiVersion.V_23_080, signed=True, doc="Kaminkehrer kurz vor Ende")
     residual_oxygen_level = percent(21, scale=0.1, signed=False, since=ApiVersion.V_25_020, doc="Restsauerstoffgehalt")

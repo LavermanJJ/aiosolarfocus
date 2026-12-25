@@ -87,6 +87,8 @@ class Component:
         self._writer = writer
         self._raw: dict[str, tuple[int, ...]] = {}
         self._values: dict[str, Any] = {}
+        #: The lifetime counters that have read something other than 0.
+        self._counted: set[str] = set()
         self.last_updated: float | None = None
         self.last_error: SolarfocusError | None = None
 
@@ -100,12 +102,13 @@ class Component:
     def value_of[V](self, register: Register[V]) -> V | None:
         """The last reading of one register, or None if there is not one.
 
-        None means one of three things, and a caller almost always wants the
+        None means one of four things, and a caller almost always wants the
         same behaviour for all of them: this firmware or this system does not
         have the register; the component has not been read yet, or its last read
-        failed; or the register is reporting one of the values an open sensor
-        channel reports instead of a measurement. `raw` and `info` tell them
-        apart for the callers that must.
+        failed; the register is reporting one of the values an open sensor
+        channel reports instead of a measurement; or a lifetime counter that has
+        counted reads 0, which a controller that has just started reports. `raw`
+        and `info` tell them apart for the callers that must.
         """
         value: V | None = self._values.get(register.name)
         return value
@@ -205,6 +208,13 @@ class Component:
         every component the same flat mapping; each picks out its own addresses.
         A register whose addresses are not all present is left alone rather than
         half-decoded - that is what a failed slice looks like from here.
+
+        A controller that has just started answers 0 for its counters for a few
+        seconds before the real values come. Passed on, that 0 looks like a
+        meter that was reset, and Home Assistant books the whole counter as
+        consumption when the real value comes back. So once a lifetime
+        counter has read anything else, a 0 is None. A counter that really did
+        start over is reported again as soon as it has counted something.
         """
         for resolved in self.layout.registers:
             words = tuple(readings[(resolved.kind, address)] for address in resolved.addresses if (resolved.kind, address) in readings)
@@ -212,13 +222,19 @@ class Component:
                 continue
             self._raw[resolved.name] = words
             register = resolved.register
-            self._values[resolved.name] = decode(
+            value = decode(
                 words,
                 signed=register.signed,
                 scale=register.scale,
                 sentinels=register.sentinels,
                 decode_fn=register.decode_fn,
             )
+            if register.lifetime_counter:
+                if value:
+                    self._counted.add(resolved.name)
+                elif resolved.name in self._counted:
+                    value = None
+            self._values[resolved.name] = value
         self.last_updated = time.monotonic()
         self.last_error = None
 
